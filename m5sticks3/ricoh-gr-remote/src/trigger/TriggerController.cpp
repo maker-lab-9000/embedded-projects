@@ -22,6 +22,7 @@ void TriggerController::toggle(uint32_t nowMs) {
     _photosTaken = 0;
     _failuresInARow = 0;
     _shotAttempted = false;
+    _awaitingCapture = false;
     enter(TriggerState::Starting, nowMs);
 }
 
@@ -37,7 +38,7 @@ uint32_t TriggerController::countdownMs() const {
 }
 
 bool TriggerController::gapElapsed(uint32_t gapMs, uint32_t nowMs) const {
-    return !_shotAttempted || nowMs - _lastShotAtMs >= gapMs;
+    return !_shotAttempted || (!_awaitingCapture && nowMs - _lastShotAtMs >= gapMs);
 }
 
 void TriggerController::onMotion(const MotionReading& reading, uint32_t nowMs) {
@@ -77,9 +78,25 @@ bool TriggerController::photoDue(uint32_t nowMs) const {
     }
 }
 
+// The preview blanks while the camera exposes, which looks like movement. So
+// the gap runs from the end of the capture, not from the request: focusing can
+// delay the capture by seconds.
+void TriggerController::trackCapture(const TriggerInput& input) {
+    if (input.capturesFinished != _capturesFinished) {
+        _capturesFinished = input.capturesFinished;
+        _awaitingCapture = false;
+        _shotAttempted = true;
+        _lastShotAtMs = input.nowMs;
+    } else if (_awaitingCapture && !input.captureBusy &&
+               input.nowMs - _lastShotAtMs >= kCaptureTimeoutMs) {
+        _awaitingCapture = false;
+    }
+}
+
 bool TriggerController::tick(const TriggerInput& input) {
     _captureBusy = input.captureBusy;
     if (!active()) return false;
+    trackCapture(input);
 
     if (_state == TriggerState::Starting) {
         if (input.previewRunning && input.cameraReady) {
@@ -122,6 +139,7 @@ void TriggerController::onShotResult(bool success, uint32_t nowMs) {
         if (++_failuresInARow >= kMaxFailuresInARow) stop();
         return;
     }
+    _awaitingCapture = true;
     _failuresInARow = 0;
     ++_photosTaken;
     if (_photosTaken >= (_mode == TriggerMode::Group ? kGroupPhotos : kMotionMaxPhotos)) stop();

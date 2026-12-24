@@ -287,6 +287,10 @@ bool BleCameraService::captureBusy() const {
     return _client != nullptr && _client->captureBusy();
 }
 
+uint32_t BleCameraService::capturesFinished() const {
+    return _client != nullptr ? _client->capturesFinished() : 0;
+}
+
 Result BleCameraService::applyConnParams(const BleConnParams& params, const char* reason) {
     Result ready = requireClient("applyConnParams");
     if (ready.failed()) {

@@ -15,6 +15,7 @@ struct TriggerInput {
     bool previewRunning = false;
     bool cameraReady = false;
     bool captureBusy = false;
+    uint32_t capturesFinished = 0;  // running count, from the camera
 };
 
 struct TriggerView {
@@ -39,6 +40,8 @@ public:
     static constexpr uint32_t kGroupGapMs = 2000;
     static constexpr uint8_t kGroupPhotos = 3;
     static constexpr uint8_t kMaxFailuresInARow = 2;
+    // Focusing took up to 3.3 s on a GR III.
+    static constexpr uint32_t kCaptureTimeoutMs = 8000;
 
     // Out of MotionDetector::kCellCount. Measured on a GR III: an empty scene
     // peaks at 4, people sitting still at 7, a person walking through at 250+.
@@ -64,6 +67,7 @@ public:
 private:
     uint32_t countdownMs() const;
     void enter(TriggerState state, uint32_t nowMs);
+    void trackCapture(const TriggerInput& input);
     bool gapElapsed(uint32_t gapMs, uint32_t nowMs) const;
     bool photoDue(uint32_t nowMs) const;
 
@@ -77,6 +81,8 @@ private:
     uint8_t _photosTaken = 0;
     uint8_t _failuresInARow = 0;
     bool _shotAttempted = false;
+    bool _awaitingCapture = false;
+    uint32_t _capturesFinished = 0;
     bool _still = false;
     bool _captureBusy = false;
 };

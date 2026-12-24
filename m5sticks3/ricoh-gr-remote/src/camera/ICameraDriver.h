@@ -67,6 +67,8 @@ struct CameraStatus {
     bool shutterReady = false;
     // The camera reports that it is taking a photo or counting down to one.
     bool captureBusy = false;
+    // Running count of captures the camera reported as finished.
+    uint32_t capturesFinished = 0;
     bool sleepGuardActive = false;
     bool resettingPairing = false;
     bool provisioningActive = false;

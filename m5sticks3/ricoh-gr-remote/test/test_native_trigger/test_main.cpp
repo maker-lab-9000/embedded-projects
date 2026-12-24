@@ -125,6 +125,7 @@ struct Sim {
   TriggerInput input;
   std::vector<uint32_t> shots;
   bool shotSucceeds = true;
+  bool captureFinishesAtOnce = true;
 
   explicit Sim(TriggerMode mode = TriggerMode::Manual) {
     input.previewRunning = true;
@@ -138,6 +139,7 @@ struct Sim {
     if (!controller.tick(input)) return false;
     shots.push_back(nowMs);
     controller.onShotResult(shotSucceeds, nowMs);
+    if (shotSucceeds && captureFinishesAtOnce) ++input.capturesFinished;
     return true;
   }
 
@@ -399,6 +401,32 @@ void testPeopleSittingStillCountAsStill() {
   TEST_ASSERT_EQUAL_UINT32(0, motion.shots.size());
 }
 
+// Seen on the GR III: focusing took 3 s, then the preview blanked during the
+// exposure and that counted as movement.
+void testAPhotoDoesNotTriggerTheNextOne() {
+  Sim sim = simIn(TriggerState::Watching);
+  sim.captureFinishesAtOnce = false;
+  sim.run(4650, 4800, kMoving);
+  TEST_ASSERT_EQUAL_UINT32(1, sim.shots.size());
+  sim.run(4950, 7950, kStill);  // focusing
+  sim.input.captureBusy = true;
+  sim.run(8100, 8400, kMoving);  // preview blanks
+  sim.input.captureBusy = false;
+  ++sim.input.capturesFinished;
+  sim.run(8550, 10950, kMoving);  // preview recovers
+  sim.run(11100, 20000, kStill);
+  TEST_ASSERT_EQUAL_UINT32(1, sim.shots.size());
+}
+
+void testPendingPhotoBlocksTheNextUntilItTimesOut() {
+  Sim sim = simIn(TriggerState::Watching);
+  sim.captureFinishesAtOnce = false;
+  sim.run(4650, 12600, kMoving);
+  TEST_ASSERT_EQUAL_UINT32(1, sim.shots.size());
+  sim.run(12750, 14000, kMoving);  // 8 s without word from the camera
+  TEST_ASSERT_EQUAL_UINT32(2, sim.shots.size());
+}
+
 void testLabels() {
   assertLabel("", TriggerMode::Manual, TriggerState::Idle);
   assertLabel("MOTION", TriggerMode::Motion, TriggerState::Idle);
@@ -448,6 +476,8 @@ int main() {
   RUN_TEST(testToggleAndCycleStopWithoutALatePhoto);
   RUN_TEST(testCountdownSurvivesClockWraparound);
   RUN_TEST(testPeopleSittingStillCountAsStill);
+  RUN_TEST(testAPhotoDoesNotTriggerTheNextOne);
+  RUN_TEST(testPendingPhotoBlocksTheNextUntilItTimesOut);
   RUN_TEST(testLabels);
   return UNITY_END();
 }

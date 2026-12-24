@@ -166,6 +166,7 @@ void AppRuntime::serviceTrigger() {
     input.previewRunning = _camera.previewRunning();
     input.cameraReady = status.shutterReady && !status.sleepGuardActive;
     input.captureBusy = status.captureBusy;
+    input.capturesFinished = status.capturesFinished;
     if (_trigger.tick(input)) {
         _platform.logLine("TRIGGER: automatic photo");
         _motion.reset();
