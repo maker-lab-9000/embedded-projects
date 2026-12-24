@@ -38,7 +38,7 @@ ButtonEvents ButtonInput::update(bool buttonADown,
         uiElapsedMs(nowMs, _buttonBReleasedAtMs) >= _doubleClickWindowMs) {
         _buttonBClickPending = false;
         events.buttonBClicked = true;
-        events.toggleDisplayMirror = true;
+        events.cycleTriggerMode = true;
     }
 
     if (buttonBDown && !_buttonBWasDown) {
@@ -49,7 +49,7 @@ ButtonEvents ButtonInput::update(bool buttonADown,
         if (_buttonBClickPending && !_buttonBSecondClick) {
             _buttonBClickPending = false;
             events.buttonBClicked = true;
-            events.toggleDisplayMirror = true;
+            events.cycleTriggerMode = true;
         }
     }
     if (buttonBDown) {
@@ -91,7 +91,7 @@ ButtonEvents ButtonInput::update(bool buttonADown,
     events.powerOff = powerOffTriggered;
     events.any = events.buttonADown || events.buttonAReleased || events.resetHoldActive ||
                  events.resetPairing || events.buttonBClicked || events.buttonBDoubleClicked ||
-                 events.toggleDisplayMirror ||
+                 events.cycleTriggerMode ||
                  events.toggleLiveViewLock || events.powerOff;
     _buttonAWasDown = buttonADown;
     _buttonBWasDown = buttonBDown;
@@ -102,7 +102,7 @@ UserCommand ButtonInput::commandFromEvents(const ButtonEvents& events) {
     if (events.powerOff) return UserCommand::PowerOff;
     if (events.resetPairing) return UserCommand::ResetPairing;
     if (events.toggleLiveViewLock) return UserCommand::ToggleLiveViewLock;
-    if (events.toggleDisplayMirror) return UserCommand::ToggleDisplayMirror;
+    if (events.cycleTriggerMode) return UserCommand::CycleTriggerMode;
     if (events.buttonADown) return UserCommand::Shoot;
     return UserCommand::None;
 }

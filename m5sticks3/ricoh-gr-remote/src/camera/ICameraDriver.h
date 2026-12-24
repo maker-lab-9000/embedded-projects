@@ -65,6 +65,8 @@ struct CameraStatus {
     bool wifiConnected = false;
     bool previewRunning = false;
     bool shutterReady = false;
+    // The camera reports that it is taking a photo or counting down to one.
+    bool captureBusy = false;
     bool sleepGuardActive = false;
     bool resettingPairing = false;
     bool provisioningActive = false;

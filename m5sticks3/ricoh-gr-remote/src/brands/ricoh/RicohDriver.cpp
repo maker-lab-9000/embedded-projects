@@ -2849,6 +2849,7 @@ CameraStatus RicohDriver::status() const {
   status.wifiConnected = grWifi.isConnected();
   status.previewRunning = wifiPreview.isPreviewRunning();
   status.shutterReady = shutterReadyForController();
+  status.captureBusy = bleCamera.captureBusy();
   status.sleepGuardActive = cameraSleepGuardActive();
   status.resettingPairing = uiResettingPairing;
   status.provisioningActive = gr2ProvisioningPreparing || gr2Provisioning.active();

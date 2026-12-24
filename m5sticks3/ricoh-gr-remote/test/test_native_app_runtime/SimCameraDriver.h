@@ -92,7 +92,8 @@ public:
     ButtonEvents lastRefreshInput;
     std::string logText;
 
-    uint32_t nowMs() override { return 1000; }
+    uint32_t currentMs = 1000;
+    uint32_t nowMs() override { return currentMs; }
     ButtonEvents pollButtons() override {
         _calls.push_back("platform.pollButtons");
         const ButtonEvents events = nextButtons;
@@ -111,7 +112,9 @@ public:
         _calls.push_back("platform.refreshUi(input)");
     }
     void superviseSystem() override { _calls.push_back("platform.superviseSystem"); }
-    void toggleDisplayMirror() override { _calls.push_back("platform.toggleDisplayMirror"); }
+    void setDisplayMirrored(bool mirrored) override {
+        _calls.push_back(mirrored ? "platform.setDisplayMirrored(1)" : "platform.setDisplayMirrored(0)");
+    }
     void idle() override { _calls.push_back("platform.idle"); }
     void log(const char* text) override { logText += text; }
     void logLine(const char* text) override {

@@ -36,6 +36,7 @@ void AppRuntime::tick() {
     _camera.serviceFlowTick();
     _platform.superviseSystem();
     _camera.serviceBackgroundTick();
+    serviceTrigger();
     _platform.serviceDevicePower();
     _platform.refreshUi();
     _platform.idle();
@@ -50,13 +51,15 @@ UiOrientation AppRuntime::applyPreviewOrientation(UiOrientation sensed) {
 }
 
 void AppRuntime::requestModelSelection(CameraModelId defaultModel) {
+    stopTrigger();
     _pairingGuide.activate(defaultModel);
 }
 
 void AppRuntime::handleButtons() {
-    const ButtonEvents events = _platform.pollButtons();
+    ButtonEvents events = _platform.pollButtons();
 
     if (events.powerOff || _platform.pollPowerButtonHold()) {
+        stopTrigger();
         _platform.shutdown();
         return;
     }
@@ -76,13 +79,16 @@ void AppRuntime::handleButtons() {
     const UserCommand command = ButtonInput::commandFromEvents(events);
 
     if (command == UserCommand::ResetPairing) {
-        _liveViewLocked = false;
+        releaseLiveViewLock();
         _camera.resetPairing();
         return;
     }
 
-    if (command == UserCommand::ToggleDisplayMirror) {
-        _platform.toggleDisplayMirror();
+    if (command == UserCommand::CycleTriggerMode) {
+        _trigger.cycleMode();
+        restoreLockIfStopped();
+        // In a group photo the stick is in the picture, so show a mirror image.
+        _platform.setDisplayMirrored(_trigger.view(_platform.nowMs()).mode == TriggerMode::Group);
     }
 
     if (command == UserCommand::ToggleLiveViewLock) {
@@ -90,7 +96,15 @@ void AppRuntime::handleButtons() {
     }
 
     if (command == UserCommand::Shoot) {
-        _camera.shoot();
+        handleFrontButton();
+    }
+    if (_trigger.view(_platform.nowMs()).mode != TriggerMode::Manual) {
+        // Here the front button arms, so it must not show the focus animation.
+        events.buttonA = false;
+        events.buttonADown = false;
+        events.buttonAHeld = false;
+        events.buttonAReleased = false;
+        events.buttonAHoldMs = 0;
     }
     _platform.refreshUi(events);
 }
@@ -115,7 +129,70 @@ void AppRuntime::serviceProvisioning() {
     _platform.idle();
 }
 
+void AppRuntime::handleFrontButton() {
+    if (_trigger.active()) {
+        stopTrigger();
+        return;
+    }
+    const CameraStatus status = _camera.status();
+    const bool manual = _trigger.view(_platform.nowMs()).mode == TriggerMode::Manual;
+    if (manual || status.sleepGuardActive || !status.shutterReady) {
+        // The driver wakes or reconnects the camera when it cannot shoot.
+        _camera.shoot();
+        return;
+    }
+    _motion.reset();
+    _lockedBeforeTrigger = _liveViewLocked;
+    _triggerHoldsLock = true;
+    _liveViewLocked = true;
+    _trigger.toggle(_platform.nowMs());
+}
+
+void AppRuntime::onPreviewFrame(const uint16_t* pixels, int width, int height) {
+    const uint32_t nowMs = _platform.nowMs();
+    if (_trigger.view(nowMs).mode == TriggerMode::Manual) return;
+    _trigger.onMotion(_motion.update(pixels, width, height, nowMs), nowMs);
+}
+
+void AppRuntime::onShotResult(bool success) {
+    if (_automaticShot) _trigger.onShotResult(success, _platform.nowMs());
+}
+
+void AppRuntime::serviceTrigger() {
+    if (!_trigger.active()) return;
+    const CameraStatus status = _camera.status();
+    TriggerInput input;
+    input.nowMs = _platform.nowMs();
+    input.previewRunning = _camera.previewRunning();
+    input.cameraReady = status.shutterReady && !status.sleepGuardActive;
+    input.captureBusy = status.captureBusy;
+    if (_trigger.tick(input)) {
+        _motion.reset();
+        _automaticShot = true;
+        _camera.shoot();
+        _automaticShot = false;
+    }
+    restoreLockIfStopped();
+}
+
+void AppRuntime::stopTrigger() {
+    _trigger.stop();
+    restoreLockIfStopped();
+}
+
+void AppRuntime::restoreLockIfStopped() {
+    if (!_triggerHoldsLock || _trigger.active()) return;
+    _triggerHoldsLock = false;
+    _liveViewLocked = _lockedBeforeTrigger;
+}
+
+void AppRuntime::releaseLiveViewLock() {
+    stopTrigger();
+    _liveViewLocked = false;
+}
+
 void AppRuntime::toggleLiveViewLock() {
+    if (_trigger.active()) return;  // the trigger needs the preview
     // The UI may already have rendered the portrait remote scene one loop before
     // serviceCameraFlowIfNeeded() acts on the orientation change. Keep that
     // one-loop handoff available for a Button B double-click while the underlying

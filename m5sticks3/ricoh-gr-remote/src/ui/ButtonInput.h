@@ -20,7 +20,7 @@ struct ButtonEvents {
     bool resetPairing = false;
     bool buttonBClicked = false;
     bool buttonBDoubleClicked = false;
-    bool toggleDisplayMirror = false;
+    bool cycleTriggerMode = false;
     bool toggleLiveViewLock = false;
 
     bool powerOff = false;

@@ -350,27 +350,27 @@ void testButtonBReportsContinuousProgress() {
   TEST_ASSERT_FALSE(halfway.resetPairing);
 }
 
-void testButtonBSingleClickTogglesMirrorAfterDoubleClickWindow() {
+void testButtonBSingleClickCyclesTriggerModeAfterDoubleClickWindow() {
   rvf::ButtonInput input(3000, 350);
   input.update(false, true, false, 100);
   const rvf::ButtonEvents released = input.update(false, false, false, 200);
   TEST_ASSERT_FALSE(released.resetPairing);
   TEST_ASSERT_FALSE(released.resetHoldActive);
-  TEST_ASSERT_FALSE(released.toggleDisplayMirror);
+  TEST_ASSERT_FALSE(released.cycleTriggerMode);
   const rvf::ButtonEvents confirmed = input.update(false, false, false, 551);
   TEST_ASSERT_TRUE(confirmed.buttonBClicked);
   TEST_ASSERT_FALSE(confirmed.buttonBDoubleClicked);
-  TEST_ASSERT_TRUE(confirmed.toggleDisplayMirror);
-  TEST_ASSERT_EQUAL_INT(static_cast<int>(rvf::UserCommand::ToggleDisplayMirror),
+  TEST_ASSERT_TRUE(confirmed.cycleTriggerMode);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(rvf::UserCommand::CycleTriggerMode),
                         static_cast<int>(rvf::ButtonInput::commandFromEvents(confirmed)));
 }
 
-void testButtonBDoubleClickTogglesLiveViewLockWithoutMirror() {
+void testButtonBDoubleClickTogglesLiveViewLockWithoutCyclingMode() {
   rvf::ButtonInput input(3000, 350);
   const rvf::ButtonEvents firstPress = input.update(false, true, false, 100);
   TEST_ASSERT_FALSE(firstPress.resetHoldActive);
   const rvf::ButtonEvents firstRelease = input.update(false, false, false, 160);
-  TEST_ASSERT_FALSE(firstRelease.toggleDisplayMirror);
+  TEST_ASSERT_FALSE(firstRelease.cycleTriggerMode);
   TEST_ASSERT_FALSE(firstRelease.toggleLiveViewLock);
 
   const rvf::ButtonEvents secondPress = input.update(false, true, false, 260);
@@ -379,12 +379,12 @@ void testButtonBDoubleClickTogglesLiveViewLockWithoutMirror() {
   TEST_ASSERT_TRUE(secondRelease.buttonBDoubleClicked);
   TEST_ASSERT_FALSE(secondRelease.buttonBClicked);
   TEST_ASSERT_TRUE(secondRelease.toggleLiveViewLock);
-  TEST_ASSERT_FALSE(secondRelease.toggleDisplayMirror);
+  TEST_ASSERT_FALSE(secondRelease.cycleTriggerMode);
   TEST_ASSERT_EQUAL_INT(static_cast<int>(rvf::UserCommand::ToggleLiveViewLock),
                         static_cast<int>(rvf::ButtonInput::commandFromEvents(secondRelease)));
 
   const rvf::ButtonEvents afterWindow = input.update(false, false, false, 1000);
-  TEST_ASSERT_FALSE(afterWindow.toggleDisplayMirror);
+  TEST_ASSERT_FALSE(afterWindow.cycleTriggerMode);
   TEST_ASSERT_FALSE(afterWindow.toggleLiveViewLock);
 }
 
@@ -395,7 +395,7 @@ void testButtonBThresholdTriggersOnlyOnce() {
   TEST_ASSERT_FALSE(input.update(false, true, false, 4100).resetPairing);
   TEST_ASSERT_FALSE(input.update(false, true, false, 5100).resetPairing);
   const rvf::ButtonEvents released = input.update(false, false, false, 5200);
-  TEST_ASSERT_FALSE(released.toggleDisplayMirror);
+  TEST_ASSERT_FALSE(released.cycleTriggerMode);
   TEST_ASSERT_FALSE(released.toggleLiveViewLock);
 }
 
@@ -525,8 +525,8 @@ int main() {
   RUN_TEST(testAnimationProgressAndCompletion);
   RUN_TEST(testAnimationElapsedIsMillisWrapSafe);
   RUN_TEST(testButtonBReportsContinuousProgress);
-  RUN_TEST(testButtonBSingleClickTogglesMirrorAfterDoubleClickWindow);
-  RUN_TEST(testButtonBDoubleClickTogglesLiveViewLockWithoutMirror);
+  RUN_TEST(testButtonBSingleClickCyclesTriggerModeAfterDoubleClickWindow);
+  RUN_TEST(testButtonBDoubleClickTogglesLiveViewLockWithoutCyclingMode);
   RUN_TEST(testButtonBThresholdTriggersOnlyOnce);
   RUN_TEST(testButtonAOperationTriggersAtMostOneShoot);
   RUN_TEST(testShutterOverlaySuccessAndFailureLifecycles);

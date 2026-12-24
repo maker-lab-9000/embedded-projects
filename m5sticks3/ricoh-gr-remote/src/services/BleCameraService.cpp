@@ -283,6 +283,10 @@ bool BleCameraService::shotNotifyActive() const {
     return _client != nullptr && _client->shotNotifyActive();
 }
 
+bool BleCameraService::captureBusy() const {
+    return _client != nullptr && _client->captureBusy();
+}
+
 Result BleCameraService::applyConnParams(const BleConnParams& params, const char* reason) {
     Result ready = requireClient("applyConnParams");
     if (ready.failed()) {

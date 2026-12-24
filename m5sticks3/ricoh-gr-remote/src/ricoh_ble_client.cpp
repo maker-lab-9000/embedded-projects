@@ -57,6 +57,8 @@ std::atomic<uint16_t> g_powerStateNotifyHandle{0};
 // Model that routed g_powerStateNotifyHandle; decodes its notifications.
 std::atomic<const IRicohBleProtocol*> g_powerStateNotifyProtocol{nullptr};
 std::atomic<uint32_t> g_shotEventSequence{0};
+// Written on the NimBLE task, read from the main loop.
+std::atomic<bool> g_captureBusy{false};
 std::atomic<int> g_batteryLevel{-1};
 std::atomic<bool> g_batteryNotifyActive{false};
 std::atomic<bool> g_shotNotifyActive{false};
@@ -414,6 +416,7 @@ public:
 
   void onDisconnect(NimBLEClient*, int reason) override {
     g_lastDisconnectReason.store(reason);
+    g_captureBusy.store(false);
     if (isPowerOffDisconnectReason(reason)) {
       g_powerOffDisconnectReason.store(reason);
     }
@@ -724,6 +727,8 @@ void captureStatusNotifyCallback(NimBLERemoteCharacteristic*, uint8_t* data, siz
     return;
   }
   g_shotEventSequence.fetch_add(1);
+  // Byte 0: capturing. Byte 1: self-timer or timed wait in progress.
+  g_captureBusy.store(data[0] != 0 || (length > 1 && data[1] != 0));
   Serial.printf("BLE: capture status notify raw=[%s]\n", hexBytes(data, length).c_str());
 }
 
@@ -2016,6 +2021,10 @@ bool RicohBleClient::enableCameraStatusNotify() {
   }
   _lastError = "";
   return true;
+}
+
+bool RicohBleClient::captureBusy() const {
+  return g_captureBusy.load();
 }
 
 uint32_t RicohBleClient::shotEventSequence() const {

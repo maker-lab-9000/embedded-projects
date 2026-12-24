@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,8 @@ using rvf::AppRuntime;
 using rvf::ButtonEvents;
 using rvf::FakeAppPlatform;
 using rvf::SimCameraDriver;
+using rvf::TriggerMode;
+using rvf::TriggerState;
 using rvf::UiOrientation;
 
 std::string join(const std::vector<std::string>& calls) {
@@ -138,13 +141,13 @@ void testLiveViewLockOnlyEngagesDuringPreview() {
   TEST_ASSERT_EQUAL_STRING("LiveView lock: enabled=0\n", f.platform.logText.c_str());
 }
 
-void testMirrorToggleIsAPlatformAction() {
+void testModeChangeSetsMirroringBeforeTheRefresh() {
   Fixture f;
-  f.platform.nextButtons.toggleDisplayMirror = true;
+  f.platform.nextButtons.cycleTriggerMode = true;
   f.runtime.tick();
   TEST_ASSERT_EQUAL_STRING(
       "cam.beginTick > platform.pollButtons > platform.pollPowerButtonHold > "
-      "platform.toggleDisplayMirror > platform.refreshUi(input)",
+      "platform.setDisplayMirrored(0) > platform.refreshUi(input)",
       join({f.calls.begin(), f.calls.begin() + 5}).c_str());
 }
 
@@ -241,6 +244,143 @@ void testProvisioningPassOwnsTheLoop() {
               "platform.pollPowerButtonHold > cam.stopProvisioning > platform.shutdown");
 }
 
+void click(Fixture& f, bool ButtonEvents::*button) {
+  f.platform.nextButtons.*button = true;
+  f.runtime.tick();
+}
+
+int countCalls(const Fixture& f, const std::string& call) {
+  return static_cast<int>(std::count(f.calls.begin(), f.calls.end(), call));
+}
+
+void makeCameraReady(Fixture& f) {
+  f.camera.statusResult.shutterReady = true;
+  f.camera.previewRunningResult = true;
+  f.camera.previewActiveResult = true;
+}
+
+// Ticks once per frame while the picture alternates, i.e. constant movement.
+void runWithMovement(Fixture& f, uint32_t durationMs) {
+  std::vector<uint16_t> frames[2] = {std::vector<uint16_t>(216 * 144, 0x0000),
+                                     std::vector<uint16_t>(216 * 144, 0x0000)};
+  for (int y = 0; y < 72; ++y) {
+    for (int x = 0; x < 72; ++x) frames[1][y * 216 + x] = 0xFFFF;
+  }
+  const uint32_t end = f.platform.currentMs + durationMs;
+  for (int i = 0; f.platform.currentMs < end; ++i) {
+    f.platform.currentMs += 150;
+    f.runtime.onPreviewFrame(frames[i % 2].data(), 216, 144);
+    f.runtime.tick();
+  }
+}
+
+void assertTriggerState(Fixture& f, TriggerState expected) {
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(expected), static_cast<int>(f.runtime.triggerView().state));
+}
+
+void testManualFrontButtonStillShoots() {
+  Fixture f;
+  makeCameraReady(f);
+  click(f, &ButtonEvents::buttonADown);
+  TEST_ASSERT_EQUAL_INT(1, countCalls(f, "cam.shoot"));
+  assertTriggerState(f, TriggerState::Idle);
+}
+
+void testSideClickCyclesModeAndMirrorsInGroup() {
+  Fixture f;
+  click(f, &ButtonEvents::cycleTriggerMode);
+  TEST_ASSERT_TRUE(f.runtime.triggerView().mode == TriggerMode::Motion);
+  click(f, &ButtonEvents::cycleTriggerMode);
+  TEST_ASSERT_TRUE(f.runtime.triggerView().mode == TriggerMode::Group);
+  click(f, &ButtonEvents::cycleTriggerMode);
+  TEST_ASSERT_TRUE(f.runtime.triggerView().mode == TriggerMode::Manual);
+  std::vector<std::string> mirrorCalls;
+  for (const std::string& call : f.calls) {
+    if (call.find("setDisplayMirrored") != std::string::npos) mirrorCalls.push_back(call);
+  }
+  expectCalls(mirrorCalls,
+              "platform.setDisplayMirrored(0) > platform.setDisplayMirrored(1) > "
+              "platform.setDisplayMirrored(0)");
+}
+
+void testFrontButtonArmsInsteadOfShooting() {
+  Fixture f;
+  makeCameraReady(f);
+  click(f, &ButtonEvents::cycleTriggerMode);
+  click(f, &ButtonEvents::buttonADown);
+  TEST_ASSERT_EQUAL_INT(0, countCalls(f, "cam.shoot"));
+  TEST_ASSERT_TRUE(f.runtime.liveViewLocked());
+  TEST_ASSERT_FALSE(f.platform.lastRefreshInput.buttonADown);
+  assertTriggerState(f, TriggerState::Countdown);
+
+  click(f, &ButtonEvents::toggleLiveViewLock);
+  TEST_ASSERT_TRUE(f.runtime.liveViewLocked());
+}
+
+void testMovementTakesAPhoto() {
+  Fixture f;
+  makeCameraReady(f);
+  click(f, &ButtonEvents::cycleTriggerMode);
+  click(f, &ButtonEvents::buttonADown);
+  runWithMovement(f, 2700);
+  TEST_ASSERT_EQUAL_INT(0, countCalls(f, "cam.shoot"));
+  runWithMovement(f, 1500);
+  TEST_ASSERT_EQUAL_INT(1, countCalls(f, "cam.shoot"));
+}
+
+void testStoppingRestoresTheLock() {
+  Fixture unlocked;
+  makeCameraReady(unlocked);
+  click(unlocked, &ButtonEvents::cycleTriggerMode);
+  click(unlocked, &ButtonEvents::buttonADown);
+  TEST_ASSERT_TRUE(unlocked.runtime.liveViewLocked());
+  click(unlocked, &ButtonEvents::buttonADown);
+  TEST_ASSERT_FALSE(unlocked.runtime.liveViewLocked());
+
+  Fixture locked;
+  makeCameraReady(locked);
+  click(locked, &ButtonEvents::toggleLiveViewLock);
+  click(locked, &ButtonEvents::cycleTriggerMode);
+  click(locked, &ButtonEvents::buttonADown);
+  locked.camera.previewRunningResult = false;  // stops by itself this time
+  locked.runtime.tick();
+  assertTriggerState(locked, TriggerState::Idle);
+  TEST_ASSERT_TRUE(locked.runtime.liveViewLocked());
+}
+
+void testSleepingCameraIsWokenNotArmed() {
+  Fixture f;
+  makeCameraReady(f);
+  f.camera.statusResult.sleepGuardActive = true;
+  click(f, &ButtonEvents::cycleTriggerMode);
+  click(f, &ButtonEvents::buttonADown);
+  TEST_ASSERT_EQUAL_INT(1, countCalls(f, "cam.shoot"));
+  assertTriggerState(f, TriggerState::Idle);
+  TEST_ASSERT_FALSE(f.runtime.liveViewLocked());
+}
+
+void testPairingResetStopsTheTrigger() {
+  Fixture f;
+  makeCameraReady(f);
+  click(f, &ButtonEvents::cycleTriggerMode);
+  click(f, &ButtonEvents::buttonADown);
+  click(f, &ButtonEvents::resetPairing);
+  assertTriggerState(f, TriggerState::Idle);
+  TEST_ASSERT_FALSE(f.runtime.liveViewLocked());
+  runWithMovement(f, 10000);
+  TEST_ASSERT_EQUAL_INT(0, countCalls(f, "cam.shoot"));
+}
+
+void testBusyStatusBlocksThePhoto() {
+  Fixture f;
+  makeCameraReady(f);
+  f.camera.statusResult.captureBusy = true;
+  click(f, &ButtonEvents::cycleTriggerMode);
+  click(f, &ButtonEvents::buttonADown);
+  runWithMovement(f, 10000);
+  TEST_ASSERT_EQUAL_INT(0, countCalls(f, "cam.shoot"));
+}
+
 }  // namespace
 
 int main() {
@@ -252,10 +392,18 @@ int main() {
   RUN_TEST(testShootGoesToTheDriver);
   RUN_TEST(testResetPairingReleasesTheLockAndSkipsTheRefresh);
   RUN_TEST(testLiveViewLockOnlyEngagesDuringPreview);
-  RUN_TEST(testMirrorToggleIsAPlatformAction);
+  RUN_TEST(testModeChangeSetsMirroringBeforeTheRefresh);
   RUN_TEST(testPreviewIntentFollowsOrientationLockAndGuide);
   RUN_TEST(testModelPickerConsumesInputAndConfirmsTheSelection);
   RUN_TEST(testStartupShowsThePickerWhenNoCameraIsConfigured);
   RUN_TEST(testProvisioningPassOwnsTheLoop);
+  RUN_TEST(testManualFrontButtonStillShoots);
+  RUN_TEST(testSideClickCyclesModeAndMirrorsInGroup);
+  RUN_TEST(testFrontButtonArmsInsteadOfShooting);
+  RUN_TEST(testMovementTakesAPhoto);
+  RUN_TEST(testStoppingRestoresTheLock);
+  RUN_TEST(testSleepingCameraIsWokenNotArmed);
+  RUN_TEST(testPairingResetStopsTheTrigger);
+  RUN_TEST(testBusyStatusBlocksThePhoto);
   return UNITY_END();
 }

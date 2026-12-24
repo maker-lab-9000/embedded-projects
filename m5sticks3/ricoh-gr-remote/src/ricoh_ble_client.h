@@ -105,6 +105,8 @@ public:
   // Bumped by every ShotCount or CaptureStatus notification.
   uint32_t shotEventSequence() const;
   bool shotNotifyActive() const;
+  // From the last CaptureStatus notification; false once disconnected.
+  bool captureBusy() const;
   // Last BatteryLevel byte, or -1 while no battery notify is subscribed.
   int batteryLevel() const;
   bool waitForWifiCredentials(RicohBleWifiCredentials& credentials, uint32_t timeoutMs);

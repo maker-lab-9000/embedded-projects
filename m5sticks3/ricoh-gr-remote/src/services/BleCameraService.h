@@ -54,6 +54,7 @@ public:
     bool statusNotifyAttempted() const;
     uint32_t shotEventSequence() const;
     bool shotNotifyActive() const;
+    bool captureBusy() const;
     int batteryLevel() const;
     Result waitForWifiCredentials(RicohBleWifiCredentials& credentials, uint32_t timeoutMs);
 

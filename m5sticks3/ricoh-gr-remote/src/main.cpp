@@ -10,7 +10,6 @@
 #include "core/Logger.h"
 #include "display.h"
 #include "jpeg_decoder.h"
-#include "platform/AppSettingsStore.h"
 #include "app/AppRuntime.h"
 #include "brands/ricoh/RicohDriver.h"
 #include "camera/ICameraDriver.h"
@@ -28,7 +27,6 @@ namespace {
 DisplayUi ui;
 Buttons buttons;
 JpegDecoder decoder;
-AppSettingsStore settingsStore;
 M5PM1 stickPower;
 rvf::RicohDriver ricohDriver;
 rvf::ICameraDriver& camera = ricohDriver;
@@ -44,7 +42,7 @@ public:
   void refreshUi() override;
   void refreshUi(const ButtonEvents& input) override;
   void superviseSystem() override;
-  void toggleDisplayMirror() override;
+  void setDisplayMirrored(bool mirrored) override;
   void idle() override;
   void log(const char* text) override;
   void logLine(const char* text) override;
@@ -121,7 +119,6 @@ ChargingIndicatorFilter deviceChargingFilter(DEVICE_CHARGING_OFF_HOLD_MS);
 void shutdownStickS3();
 void updateUi();
 void updateUi(const ButtonEvents& input);
-void toggleDisplayMirror();
 
 void sampleDeviceBatteryLevel() {
   const int32_t battery = M5.Power.getBatteryLevel();
@@ -264,22 +261,6 @@ void waitForSerialConsole() {
   Serial.setDebugOutput(false);
   Serial.println();
   LOGI("BOOT", "%s", FIRMWARE_BANNER);
-}
-
-void restoreDisplaySettings() {
-  bool mirrored = false;
-  if (settingsStore.loadDisplayMirror(mirrored)) {
-    ui.setMirrored(mirrored);
-  }
-  Serial.printf("Display: restored mirrored=%d\n", ui.mirrored() ? 1 : 0);
-}
-
-void toggleDisplayMirror() {
-  const bool mirrored = ui.toggleMirror();
-  const bool persisted = settingsStore.saveDisplayMirror(mirrored);
-  Serial.printf("Display: mirrored=%d persisted=%d\n",
-                mirrored ? 1 : 0,
-                persisted ? 1 : 0);
 }
 
 uint8_t passkeyRemainingSeconds() {
@@ -430,7 +411,7 @@ void updateUi(const ButtonEvents& input) {
   currentUiInput.resetPairing = false;
   currentUiInput.buttonBClicked = false;
   currentUiInput.buttonBDoubleClicked = false;
-  currentUiInput.toggleDisplayMirror = false;
+  currentUiInput.cycleTriggerMode = false;
   currentUiInput.toggleLiveViewLock = false;
   currentUiInput.powerOff = false;
 }
@@ -618,6 +599,7 @@ public:
 
   void onShutterResult(bool success) override {
     uiCoordinator.notifyShutterResult(success, millis());
+    runtime.onShotResult(success);
   }
 
   void onManualWake() override {
@@ -647,7 +629,7 @@ void AppPlatform::serviceDevicePower() { serviceDevicePowerIndicator(millis()); 
 void AppPlatform::refreshUi() { updateUi(); }
 void AppPlatform::refreshUi(const ButtonEvents& input) { updateUi(input); }
 void AppPlatform::superviseSystem() { serviceSystemSupervisor(millis()); }
-void AppPlatform::toggleDisplayMirror() { ::toggleDisplayMirror(); }
+void AppPlatform::setDisplayMirrored(bool mirrored) { ui.setMirrored(mirrored); }
 void AppPlatform::idle() { delay(1); }
 void AppPlatform::log(const char* text) { Serial.print(text); }
 void AppPlatform::logLine(const char* text) { Serial.println(text); }
@@ -681,7 +663,6 @@ void setup() {
   jpegViewportHeight = M5.Display.height();
 
   camera.begin(cameraHost);
-  restoreDisplaySettings();
 
   if (!psramFound()) {
     LOGLINE_W("MEM", "PSRAM not found; JPEG buffer allocation may fail");
