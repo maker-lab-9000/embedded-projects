@@ -143,6 +143,8 @@ bool JpegDecoder::drawFrame(LovyanGFX* dst,
         return setError("JPEG decode failed");
     }
 
+    _outputWidth = outputInfo.width;
+    _outputHeight = outputInfo.height;
     const bool rendered = renderCenterCrop(outputInfo.width, outputInfo.height);
     _lastDecodeMs = millis() - started;
     if (!rendered) {

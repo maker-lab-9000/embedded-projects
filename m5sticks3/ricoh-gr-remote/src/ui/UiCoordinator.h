@@ -33,6 +33,7 @@ struct UiViewModel {
     bool hasFrame = false;
     int8_t deviceBatteryPercent = -1;
     bool deviceCharging = false;
+    TriggerView trigger;
     const char* errorTitle = nullptr;
     const char* errorDetail = nullptr;
 };

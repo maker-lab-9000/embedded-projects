@@ -239,6 +239,8 @@ void DisplayUi::finishLiveFrame(bool push) {
 void DisplayUi::renderLiveFrameOverlay(const rvf::UiViewModel& view) {
     if (!_canvasReady || !_frameWriteActive) return;
     drawBatteryIndicator(view);
+    drawMovementBar(view);
+    drawTriggerLabel(view);
     drawShutterOverlay(view);
 }
 
@@ -337,6 +339,7 @@ void DisplayUi::drawRemote(const rvf::UiViewModel& view) {
                        rvf::UiTheme::kRemoteCoreDiameter / 2,
                        rvf::UiTheme::kWhite);
     drawBatteryIndicator(view);
+    drawTriggerLabel(view);
 }
 
 void DisplayUi::drawReset(const rvf::UiViewModel& view) {
@@ -421,6 +424,32 @@ void DisplayUi::drawBatteryIndicator(const rvf::UiViewModel& view) {
         const uint16_t color = percent < 20 ? rvf::UiTheme::kRed : rvf::UiTheme::kWhite;
         _canvas.fillRect(x + 2, y + 2, fill, 4, color);
     }
+}
+
+void DisplayUi::drawTriggerLabel(const rvf::UiViewModel& view) {
+    char label[20];
+    rvf::formatTriggerLabel(view.trigger, label, sizeof(label));
+    if (label[0] == '\0') return;
+    const bool active = view.trigger.state != rvf::TriggerState::Idle;
+    _canvas.setTextDatum(top_left);
+    _canvas.setTextSize(active && _orientation == rvf::UiOrientation::Landscape ? 2 : 1);
+    const int16_t width = static_cast<int16_t>(_canvas.textWidth(label) + 6);
+    const int16_t height = static_cast<int16_t>(_canvas.fontHeight() + 4);
+    _canvas.fillRect(2, 2, width, height, rvf::UiTheme::kBlack);
+    _canvas.setTextColor(active ? rvf::UiTheme::kRed : rvf::UiTheme::kWhite);
+    _canvas.drawString(label, 5, 4);
+    _canvas.setTextSize(1);
+}
+
+void DisplayUi::drawMovementBar(const rvf::UiViewModel& view) {
+    if (view.trigger.mode == rvf::TriggerMode::Manual) return;
+    constexpr int kFullScaleCells = 96;
+    constexpr int16_t kBarHeight = 4;
+    const int cells = std::min<int>(view.trigger.changedCells, kFullScaleCells);
+    const bool moving = view.trigger.changedCells >= rvf::TriggerController::kMovingCells;
+    _canvas.fillRect(0, _height - kBarHeight, _width, kBarHeight, rvf::UiTheme::kBlack);
+    _canvas.fillRect(0, _height - kBarHeight, static_cast<int16_t>(_width * cells / kFullScaleCells),
+                     kBarHeight, moving ? rvf::UiTheme::kRed : rvf::UiTheme::kGreen);
 }
 
 void DisplayUi::drawShutterOverlay(const rvf::UiViewModel& view) {

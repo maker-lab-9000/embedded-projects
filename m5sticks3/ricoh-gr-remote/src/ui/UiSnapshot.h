@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../camera/CameraPhase.h"
+#include "../trigger/TriggerController.h"
 
 namespace rvf {
 
@@ -25,6 +26,7 @@ struct UiSnapshot {
     uint32_t droppedFrames = 0;
     int8_t deviceBatteryPercent = -1;
     bool deviceCharging = false;
+    TriggerView trigger;
 
     const char* cameraModel = nullptr;
     const char* provisioningSsid = nullptr;

@@ -33,6 +33,10 @@ public:
     int lastWidth() const;
     int lastHeight() const;
     const String& lastError() const;
+    // The last decoded frame, RGB565 big-endian, at the scaled output size.
+    const uint16_t* pixels() const { return reinterpret_cast<const uint16_t*>(_outputBuffer); }
+    int outputWidth() const { return _outputWidth; }
+    int outputHeight() const { return _outputHeight; }
 
 private:
     jpeg_dec_handle_t _jpeg = nullptr;
@@ -42,6 +46,8 @@ private:
     uint32_t _lastDecodeMs = 0;
     int _lastWidth = 0;
     int _lastHeight = 0;
+    int _outputWidth = 0;
+    int _outputHeight = 0;
     String _lastError = "not started";
 
     int _displayW = DISPLAY_WIDTH;

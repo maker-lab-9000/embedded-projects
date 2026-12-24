@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include <Arduino.h>
 #include <M5PM1.h>
 #include <Wire.h>
@@ -367,6 +369,7 @@ rvf::UiSnapshot makeUiSnapshot() {
   snapshot.droppedFrames = status.droppedFrames;
   snapshot.deviceBatteryPercent = devicePower.batteryPercent;
   snapshot.deviceCharging = devicePower.charging;
+  snapshot.trigger = runtime.triggerView();
   snapshot.cameraModel = status.cameraModel;
   snapshot.provisioningSsid = status.provisioningSsid;
   snapshot.provisioningPassword = status.provisioningPassword;
@@ -442,6 +445,24 @@ bool syncJpegViewport(LovyanGFX* canvas) {
   return true;
 }
 
+// One line a second for tuning the thresholds in TriggerController.h.
+void logMovement(const rvf::TriggerView& trigger, uint32_t nowMs) {
+  static uint32_t lastLogAt = 0;
+  static uint16_t peakCells = 0;
+  if (trigger.mode == rvf::TriggerMode::Manual) {
+    return;
+  }
+  peakCells = std::max(peakCells, trigger.changedCells);
+  if (nowMs - lastLogAt < 1000) {
+    return;
+  }
+  Serial.printf("TRIGGER: state=%s cells=%u\n",
+                rvf::triggerStateName(trigger.state),
+                static_cast<unsigned>(peakCells));
+  lastLogAt = nowMs;
+  peakCells = 0;
+}
+
 rvf::PreviewRenderResult renderLivePreviewFrame(const uint8_t* data, size_t len) {
   fpsStats.decodedFrames++;
   updateFps();
@@ -468,6 +489,8 @@ rvf::PreviewRenderResult renderLivePreviewFrame(const uint8_t* data, size_t len)
     Serial.printf("JPEG decode failed len=%u err=%s\n", static_cast<unsigned>(len), decoder.lastError().c_str());
     ui.finishLiveFrame(false);
   } else {
+    runtime.onPreviewFrame(decoder.pixels(), decoder.outputWidth(), decoder.outputHeight());
+    logMovement(runtime.triggerView(), millis());
     ui.renderLiveFrameOverlay(uiCoordinator.viewModel());
     ui.finishLiveFrame(true);
   }

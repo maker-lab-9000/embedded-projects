@@ -40,6 +40,22 @@ void testUiMapsAppStatesToScenes() {
                             snapshot, rvf::UiOrientation::Landscape)));
 }
 
+void testTriggerViewReachesTheViewModel() {
+  rvf::UiCoordinator coordinator;
+  rvf::UiSnapshot snapshot;
+  snapshot.trigger.mode = rvf::TriggerMode::Motion;
+  snapshot.trigger.state = rvf::TriggerState::Watching;
+  snapshot.trigger.changedCells = 42;
+
+  coordinator.begin(0);
+  coordinator.update(snapshot, rvf::ButtonEvents{}, rvf::UiOrientation::Landscape, 1);
+
+  const rvf::TriggerView& trigger = coordinator.viewModel().trigger;
+  TEST_ASSERT_TRUE(trigger.mode == rvf::TriggerMode::Motion);
+  TEST_ASSERT_TRUE(trigger.state == rvf::TriggerState::Watching);
+  TEST_ASSERT_EQUAL_UINT16(42, trigger.changedCells);
+}
+
 void testUiPropagatesDeviceChargingIndicator() {
   rvf::UiCoordinator coordinator;
   rvf::UiSnapshot snapshot;
@@ -507,6 +523,7 @@ int main() {
   RUN_TEST(testChargingIndicatorIgnoresTopOffFlapping);
   RUN_TEST(testChargingIndicatorClearsAfterSustainedOff);
   RUN_TEST(testUiMapsAppStatesToScenes);
+  RUN_TEST(testTriggerViewReachesTheViewModel);
   RUN_TEST(testUiPropagatesDeviceChargingIndicator);
   RUN_TEST(testConnectingDotsOnlyMergeAfterBleConnects);
   RUN_TEST(testUiScenePriority);

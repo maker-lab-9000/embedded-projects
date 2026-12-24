@@ -140,6 +140,7 @@ void UiCoordinator::update(const UiSnapshot& snapshot,
     _view.hasFrame = snapshot.hasFrame;
     _view.deviceBatteryPercent = snapshot.deviceBatteryPercent;
     _view.deviceCharging = snapshot.deviceCharging;
+    _view.trigger = snapshot.trigger;
     _view.errorTitle = snapshot.errorTitle;
     _view.errorDetail = snapshot.errorDetail;
     _view.shouldRenderLivePreview = scene == UiScene::LivePreview && snapshot.previewRunning;
