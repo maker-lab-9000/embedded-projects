@@ -385,6 +385,20 @@ void assertLabel(const char* expected, TriggerMode mode, TriggerState state,
   TEST_ASSERT_EQUAL_STRING(expected, label);
 }
 
+// Measured on a GR III, 2026-12-24: people sitting still peak at 7 cells, a
+// person walking through at 250 or more.
+void testPeopleSittingStillCountAsStill() {
+  constexpr uint16_t kSittingPeak = 7;
+  Sim group(TriggerMode::Group);
+  group.controller.toggle(0);
+  group.run(0, 12000, kSittingPeak);
+  TEST_ASSERT_EQUAL_UINT32(1, group.shots.size());
+
+  Sim motion = simIn(TriggerState::Watching);
+  motion.run(4650, 60000, 2 * kSittingPeak);
+  TEST_ASSERT_EQUAL_UINT32(0, motion.shots.size());
+}
+
 void testLabels() {
   assertLabel("", TriggerMode::Manual, TriggerState::Idle);
   assertLabel("MOTION", TriggerMode::Motion, TriggerState::Idle);
@@ -433,6 +447,7 @@ int main() {
   RUN_TEST(testTwoFailuresInARowStop);
   RUN_TEST(testToggleAndCycleStopWithoutALatePhoto);
   RUN_TEST(testCountdownSurvivesClockWraparound);
+  RUN_TEST(testPeopleSittingStillCountAsStill);
   RUN_TEST(testLabels);
   return UNITY_END();
 }

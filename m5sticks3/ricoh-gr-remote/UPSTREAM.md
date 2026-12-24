@@ -15,3 +15,10 @@ is in [`LICENSE`](LICENSE) and covers our changes too.
 ## Our changes
 
 - 2026-12-24: the default build is `sticks3-ricoh-gr3`.
+- 2026-12-24: added `src/trigger/` (movement detection, Motion and Group modes)
+  and connected it in `src/app/`, `src/ui/`, `src/display.*`,
+  `src/jpeg_decoder.*` and `src/main.cpp`.
+- 2026-12-24: a side-button click changes the mode. Upstream used it to mirror
+  the picture and saved that setting; mirroring now follows the mode.
+- 2026-12-24: the Bluetooth client reports whether the camera is taking a photo
+  (`captureBusy`).

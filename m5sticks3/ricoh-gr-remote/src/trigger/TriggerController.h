@@ -40,9 +40,10 @@ public:
     static constexpr uint8_t kGroupPhotos = 3;
     static constexpr uint8_t kMaxFailuresInARow = 2;
 
-    // Out of MotionDetector::kCellCount; to be tuned on the camera.
-    static constexpr uint16_t kMovingCells = 8;
-    static constexpr uint16_t kStillCells = 4;
+    // Out of MotionDetector::kCellCount. Measured on a GR III: an empty scene
+    // peaks at 4, people sitting still at 7, a person walking through at 250+.
+    static constexpr uint16_t kMovingCells = 16;
+    static constexpr uint16_t kStillCells = 8;
     static constexpr uint8_t kMovingReadings = 2;
 
     // Stops, then Manual -> Motion -> Group -> Manual.
